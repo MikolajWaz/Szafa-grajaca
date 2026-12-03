@@ -2,16 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-const STORAGE_KEY = "dj-ankieta-zaglosowane";
-const DAY = 24 * 60 * 60 * 1000;
-
-// Ile jeszcze trzeba czekać do kolejnego głosu na ten sam utwór
-function waitText(ms) {
-  const mins = Math.max(1, Math.ceil(ms / 60000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `za ${h} h ${m} min` : `za ${m} min`;
-}
+// Pamięć "Dzięki za głos!" trwa tylko tak długo, jak otwarta jest karta przeglądarki
+const STORAGE_KEY = "dj-ankieta-zaglosowane-sesja";
 
 export default function Home() {
   const [query, setQuery] = useState("");
@@ -20,41 +12,23 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
-  const [voted, setVoted] = useState({}); // { idUtworu: godzinaOstatniegoGłosu }
-  const [now, setNow] = useState(Date.now());
+  const [voted, setVoted] = useState([]); // utwory, na które zagłosowano w tej sesji
   const [sending, setSending] = useState("");
   const [active, setActive] = useState(null); // null = jeszcze sprawdzamy
-  const [round, setRound] = useState("0");
 
-  // Co minutę odświeżamy odliczanie
+  // Odczyt pamięci z tej sesji (po odświeżeniu strony zostaje, po zamknięciu karty znika)
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(t);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "[]");
+      if (Array.isArray(saved)) setVoted(saved);
+    } catch {}
   }, []);
 
-  // Czy szafa jest teraz włączona? Przy okazji sprawdzamy "rundę" głosowania:
-  // po wyczyszczeniu głosów w panelu zaczyna się nowa runda i pamięć ✔ się zeruje.
+  // Czy szafa jest teraz włączona?
   useEffect(() => {
     fetch("/api/status", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => {
-        const r = String(d.round || "0");
-        setRound(r);
-        try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-          if (saved && saved.round === r && saved.votes && typeof saved.votes === "object") {
-            setVoted(saved.votes);
-          } else if (saved && saved.round === r && Array.isArray(saved.ids)) {
-            // starszy zapis: uznajemy, że głos oddano przed chwilą
-            const t = Date.now();
-            const migrated = {};
-            for (const id of saved.ids) migrated[id] = t;
-            setVoted(migrated);
-          }
-          else localStorage.removeItem(STORAGE_KEY);
-        } catch {}
-        setActive(d.active === true);
-      })
+      .then((d) => setActive(d.active === true))
       .catch(() => setActive(false));
   }, []);
 
@@ -89,11 +63,10 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Nie udało się zagłosować.");
-      const next = { ...voted, [item.trackId]: Date.now() };
+      const next = voted.includes(item.trackId) ? voted : [...voted, item.trackId];
       setVoted(next);
-      setNow(Date.now());
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ round, votes: next }));
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {}
     } catch (err) {
       setError(err.message);
@@ -195,8 +168,7 @@ export default function Home() {
 
           <ul className="mt-5 space-y-3">
             {results.map((r, i) => {
-              const left = voted[r.trackId] ? voted[r.trackId] + DAY - now : 0;
-              const done = left > 0;
+              const done = voted.includes(r.trackId);
               const busy = sending === r.trackId;
               return (
                 <li key={r.trackId} className="slot" style={{ animationDelay: i * 40 + "ms" }}>
@@ -215,11 +187,6 @@ export default function Home() {
                       )}
                     </p>
                     <p className="truncate text-sm text-amber-900/80">{r.artist}</p>
-                    {done && (
-                      <p className="text-xs font-semibold text-green-800">
-                        Kolejny głos {waitText(left)}
-                      </p>
-                    )}
                     {r.url && (
                       <a
                         href={r.url}
@@ -236,7 +203,7 @@ export default function Home() {
                     disabled={done || busy}
                     className={"chrome-btn flex-none text-sm " + (done ? "done max-w-[7.5rem] leading-tight" : "pink")}
                   >
-                    {done ? "Dzięki za głos!" : busy ? "…" : voted[r.trackId] ? "Zagłosuj ponownie" : "Zagłosuj"}
+                    {done ? "Dzięki za głos!" : busy ? "…" : "Zagłosuj"}
                   </button>
                 </li>
               );
