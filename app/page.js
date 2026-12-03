@@ -111,8 +111,25 @@ export default function Home() {
   );
 
   const footer = (
-    <footer className="py-5 text-center text-xs text-amber-100/60">
-      Dane utworów i okładki: Spotify
+    <footer className="py-5 text-center text-xs text-amber-100/80">
+      <a
+        href="https://open.spotify.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-2"
+      >
+        <span>Dane utworów i okładki dostarcza</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/spotify-icon.svg"
+          alt=""
+          className="h-6 w-6"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+        <span className="font-bold">Spotify</span>
+      </a>
     </footer>
   );
 
@@ -217,9 +234,9 @@ export default function Home() {
                   <button
                     onClick={() => vote(r)}
                     disabled={done || busy}
-                    className={"chrome-btn flex-none text-sm " + (done ? "done" : "pink")}
+                    className={"chrome-btn flex-none text-sm " + (done ? "done max-w-[7.5rem] leading-tight" : "pink")}
                   >
-                    {done ? "✔ Jest" : busy ? "…" : voted[r.trackId] ? "Zagłosuj ponownie" : "Zagłosuj"}
+                    {done ? "Dzięki za głos!" : busy ? "…" : voted[r.trackId] ? "Zagłosuj ponownie" : "Zagłosuj"}
                   </button>
                 </li>
               );

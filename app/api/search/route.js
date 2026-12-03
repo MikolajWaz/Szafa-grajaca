@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getSupabase, getSettings } from "../../../lib/supabase";
 import { searchTracks } from "../../../lib/spotify";
 
-// Wyniki trzymamy 24 godziny. To samo hasło = brak zapytania do Spotify.
-const TTL_MS = 24 * 60 * 60 * 1000;
+// Wyniki trzymamy tylko godzinę (Spotify prosi o krótkie przechowywanie). To samo hasło = brak zapytania do Spotify.
+const TTL_MS = 60 * 60 * 1000;
 const memory = new Map(); // szybka pamięć w obrębie jednej instancji serwera
 
 function norm(text = "") {
